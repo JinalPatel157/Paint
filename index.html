@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kids Coloring Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful, chunky, friendly — a crayon box for small hands
+   IDEA: an open coloring book on a desk with a crayon tray beside it
+   PICTURE: the coloring page itself, big, center stage
+   COLOUR and TYPE: sunny cream ground, deep indigo ink, coral accent; Fredoka rounded
+   LAYOUT: page left, tool tray right; stacks to page then tray under 900px */
+:root{color-scheme:light dark;--bg:light-dark(#fff4d6,#1c1a33);--card:light-dark(#ffffff,#2a2750);--ink:light-dark(#2b2563,#f3efff);--soft:light-dark(#6a64a3,#b9b3e6);--accent:#ff5a5f;--teal:#18b4a8;--line:light-dark(#2b2563,#120f2b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Fredoka,"Comic Sans MS",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,label:focus-within{outline:3px solid var(--teal);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px max(3vw,14px)}
+.top h1{margin:0;font-size:clamp(26px,4vw,38px);line-height:1.05;font-weight:700;flex:1 1 220px}
+.top h1 span{display:block;font-size:15px;font-weight:400;color:var(--soft)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 18px;border-radius:999px;background:var(--card);font-weight:600;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+.btn.main{background:var(--accent);color:#fff}
+.btn:active{transform:translateY(2px);box-shadow:none}
+.btn svg{width:22px;height:22px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+</style>
+<header class="top">
+  <h1 id="bookTitle">My Coloring Book<span>Tap a shape to fill it, or pick the brush to draw</span></h1>
+  <label class="btn main" for="file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>Load pictures (.json)</label>
+  <input id="file" type="file" accept=".json,application/json">
+</header>
+
+<style>
+.strip{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px max(3vw,14px) 14px}
+.thumb{flex:none;scroll-snap-align:start;width:96px;padding:6px;border-radius:18px;background:var(--card);text-align:center;font-size:13px;box-shadow:0 3px 0 rgba(0,0,0,.12)}
+.thumb svg{display:block;width:100%;aspect-ratio:1;border-radius:12px;background:#fff}
+.thumb.on{outline:4px solid var(--accent)}
+</style>
+<nav class="strip" id="strip" aria-label="Pictures"></nav>
+
+<style>
+.studio{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;padding:0 max(3vw,14px) 28px;align-items:start}
+.page{background:var(--card);border-radius:28px;padding:14px;box-shadow:0 6px 0 rgba(0,0,0,.12)}
+#board{display:block;width:100%;max-height:78vh;aspect-ratio:1;touch-action:none;background:#fff;border-radius:18px}
+#board .out{fill:none;stroke:#222;stroke-width:3;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
+#board .ink{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.nav{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px}
+.nav b{font-size:20px;text-align:center;flex:1}
+@media(max-width:900px){.studio{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="studio">
+  <section class="page">
+    <svg id="board" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Coloring page"></svg>
+    <div class="nav">
+      <button class="btn" id="prev" aria-label="Previous picture">◀ Back</button>
+      <b id="picName"></b>
+      <button class="btn" id="next" aria-label="Next picture">Next ▶</button>
+    </div>
+  </section>
+
+<style>
+.tray{background:var(--card);border-radius:28px;padding:16px;box-shadow:0 6px 0 rgba(0,0,0,.12);display:grid;gap:16px}
+.tray h2{margin:0 0 6px;font-size:17px;color:var(--soft);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.tool{flex:1 1 80px;min-height:58px;border-radius:18px;background:var(--bg);font-weight:600;display:grid;place-items:center;gap:2px;font-size:14px;padding:6px}
+.tool svg{width:26px;height:26px}
+.tool.on{background:var(--teal);color:#fff}
+.size{width:52px;height:52px;border-radius:50%;background:var(--bg);display:grid;place-items:center}
+.size i{display:block;border-radius:50%;background:currentColor}
+.size.on{background:var(--teal);color:#fff}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.tab{flex:none;min-height:40px;padding:0 14px;border-radius:999px;background:var(--bg);font-size:14px;font-weight:600}
+.tab.on{background:var(--ink);color:var(--card)}
+.swatches{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.sw{aspect-ratio:1;border-radius:50%;border:3px solid rgba(0,0,0,.12);transition:transform .15s}
+.sw.on{transform:scale(1.15);border-color:var(--ink);box-shadow:0 0 0 3px var(--card) inset}
+.now{display:flex;align-items:center;gap:12px}
+.now .dot{width:52px;height:52px;border-radius:50%;border:4px solid var(--ink)}
+.now label{display:flex;align-items:center;gap:8px;min-height:46px;font-size:15px;cursor:pointer}
+.now input[type=color]{width:46px;height:46px;border:0;padding:0;background:none;cursor:pointer}
+</style>
+  <aside class="tray" aria-label="Tools">
+    <div>
+      <h2>Tool</h2>
+      <div class="row" id="tools">
+        <button class="tool on" data-t="fill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M5 11l7-7 7 7-7 7z"/><path d="M19 15c1 1.6 1.5 2.6 1.5 3.3a1.5 1.5 0 0 1-3 0c0-.7.5-1.7 1.5-3.3z" fill="currentColor"/></svg>Fill</button>
+        <button class="tool" data-t="brush"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 4L9 15"/><path d="M8 15c-3 0-4 2-4 5 3 0 5-1 5-4z" fill="currentColor"/></svg>Brush</button>
+        <button class="tool" data-t="erase"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 16l9-9 6 6-6 6H8z"/><path d="M9 11l6 6M8 20h12"/></svg>Eraser</button>
+      </div>
+    </div>
+    <div>
+      <h2>Brush size</h2>
+      <div class="row" id="sizes">
+        <button class="size" data-s="5" aria-label="Thin"><i style="width:8px;height:8px"></i></button>
+        <button class="size on" data-s="12" aria-label="Medium"><i style="width:15px;height:15px"></i></button>
+        <button class="size" data-s="26" aria-label="Thick"><i style="width:24px;height:24px"></i></button>
+      </div>
+    </div>
+    <div>
+      <h2>Colors</h2>
+      <div class="tabs" id="tabs"></div>
+      <div class="swatches" id="swatches" style="margin-top:10px"></div>
+    </div>
+    <div class="now">
+      <span class="dot" id="dot"></span>
+      <label>Mix my own <input type="color" id="custom" value="#ff5a5f"></label>
+    </div>
+    <div class="row">
+      <button class="btn" id="undo">↶ Undo</button>
+      <button class="btn" id="redo">↷ Redo</button>
+      <button class="btn" id="clear">Start over</button>
+      <button class="btn main" id="save">Save picture</button>
+    </div>
+  </aside>
+</main>
+
+<style>
+.modal{position:fixed;inset:0;background:rgba(20,16,50,.6);display:none;place-items:center;padding:16px;z-index:9}
+.modal.open{display:grid}
+.box{background:var(--card);border-radius:24px;padding:18px;max-width:480px;width:100%;text-align:center}
+.box img{width:100%;border-radius:14px;background:#fff}
+.box p{margin:10px 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:12px 20px;border-radius:999px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.show{opacity:1}
+.help{padding:0 max(3vw,14px) 30px;color:var(--soft);font-size:15px;max-width:900px}
+.help code{background:var(--card);padding:1px 6px;border-radius:6px;overflow-wrap:anywhere}
+</style>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Saved picture">
+  <div class="box">
+    <img id="shot" alt="Your colored picture">
+    <p>Right-click (or press and hold) the picture to save it.</p>
+    <div class="row" style="justify-content:center"><a class="btn main" id="dl" download="my-picture.png" href="#">Download</a><button class="btn" id="close">Close</button></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<p class="help">Six sample pictures are loaded to start. Load your own <code>.json</code> file with a <code>pictures</code> list — each picture has a <code>name</code>, a <code>viewBox</code>, fillable <code>shapes</code> (path, circle, ellipse, rect, polygon) and optional outline-only <code>lines</code>. You can also give a picture an <code>svg</code> field holding a whole SVG drawing. You can drop a file anywhere on the page too.</p>
+
+<script>
+{
+const SAMPLE = {"title":"My Coloring Book","pictures":[{"name":"Happy Sun","viewBox":"0 0 400 400","shapes":[{"type":"rect","x":0,"y":0,"width":400,"height":400},{"type":"polygon","points":"375.0,200.0 296.2,181.3 296.2,218.7"},{"type":"polygon","points":"351.6,287.5 292.7,231.9 274.0,264.3"},{"type":"polygon","points":"287.5,351.6 264.3,274.0 231.9,292.7"},{"type":"polygon","points":"200.0,375.0 218.7,296.2 181.3,296.2"},{"type":"polygon","points":"112.5,351.6 168.1,292.7 135.7,274.0"},{"type":"polygon","points":"48.4,287.5 126.0,264.3 107.3,231.9"},{"type":"polygon","points":"25.0,200.0 103.8,218.7 103.8,181.3"},{"type":"polygon","points":"48.4,112.5 107.3,168.1 126.0,135.7"},{"type":"polygon","points":"112.5,48.4 135.7,126.0 168.1,107.3"},{"type":"polygon","points":"200.0,25.0 181.3,103.8 218.7,103.8"},{"type":"polygon","points":"287.5,48.4 231.9,107.3 264.3,126.0"},{"type":"polygon","points":"351.6,112.5 274.0,135.7 292.7,168.1"},{"type":"circle","cx":200,"cy":200,"r":95},{"type":"circle","cx":165,"cy":180,"r":12},{"type":"circle","cx":235,"cy":180,"r":12},{"type":"circle","cx":150,"cy":225,"r":15},{"type":"circle","cx":250,"cy":225,"r":15}],"lines":[{"type":"path","d":"M155 220 Q200 270 245 220"}]},{"name":"Little House","viewBox":"0 0 400 400","shapes":[{"type":"rect","x":0,"y":0,"width":400,"height":300},{"type":"rect","x":0,"y":300,"width":400,"height":100},{"type":"circle","cx":340,"cy":60,"r":30},{"type":"path","d":"M40 90 a22 22 0 0 1 40 -12 a26 26 0 0 1 48 8 a18 18 0 0 1 4 34 h-88 a16 16 0 0 1 -4 -30 z"},{"type":"rect","x":250,"y":90,"width":26,"height":50},{"type":"rect","x":110,"y":170,"width":180,"height":140},{"type":"polygon","points":"90,172 200,82 310,172"},{"type":"rect","x":180,"y":240,"width":40,"height":70},{"type":"rect","x":128,"y":195,"width":38,"height":38},{"type":"rect","x":234,"y":195,"width":38,"height":38},{"type":"path","d":"M20 300 q10 -30 20 0 z"},{"type":"path","d":"M330 300 q12 -36 24 0 z"},{"type":"path","d":"M360 300 q10 -26 20 0 z"}],"lines":[{"type":"path","d":"M147 195 v38 M128 214 h38"},{"type":"path","d":"M253 195 v38 M234 214 h38"},{"type":"circle","cx":212,"cy":277,"r":3}]},{"name":"Funny Fish","viewBox":"0 0 400 400","shapes":[{"type":"rect","x":0,"y":0,"width":400,"height":400},{"type":"rect","x":0,"y":350,"width":400,"height":50},{"type":"path","d":"M40 350 q-15 -50 5 -90 q15 -40 -2 -80 q22 40 8 82 q-12 40 4 88 z"},{"type":"path","d":"M355 350 q-18 -45 0 -85 q16 -35 0 -70 q22 35 10 72 q-12 40 6 83 z"},{"type":"polygon","points":"285,200 355,140 345,200 355,260"},{"type":"path","d":"M150 140 q40 -60 100 -5 z"},{"type":"path","d":"M170 262 q30 40 60 2 z"},{"type":"ellipse","cx":190,"cy":200,"rx":110,"ry":68},{"type":"path","d":"M160 140 q-25 60 0 120 q-14 -60 0 -120 z"},{"type":"path","d":"M215 135 q-25 65 0 130 q-14 -65 0 -130 z"},{"type":"circle","cx":120,"cy":185,"r":20},{"type":"circle","cx":115,"cy":185,"r":9},{"type":"circle","cx":300,"cy":90,"r":10},{"type":"circle","cx":320,"cy":60,"r":7},{"type":"circle","cx":305,"cy":35,"r":5}],"lines":[{"type":"path","d":"M82 215 q15 10 30 0"}]},{"name":"Big Flower","viewBox":"0 0 400 400","shapes":[{"type":"rect","x":0,"y":0,"width":400,"height":400},{"type":"rect","x":192,"y":190,"width":16,"height":140},{"type":"path","d":"M200 280 q-70 -10 -90 -60 q60 0 90 60 z"},{"type":"path","d":"M200 250 q70 -10 90 -60 q-60 0 -90 60 z"},{"type":"ellipse","cx":200,"cy":105,"rx":30,"ry":52,"transform":"rotate(0 200 160)"},{"type":"ellipse","cx":200,"cy":105,"rx":30,"ry":52,"transform":"rotate(45 200 160)"},{"type":"ellipse","cx":200,"cy":105,"rx":30,"ry":52,"transform":"rotate(90 200 160)"},{"type":"ellipse","cx":200,"cy":105,"rx":30,"ry":52,"transform":"rotate(135 200 160)"},{"type":"ellipse","cx":200,"cy":105,"rx":30,"ry":52,"transform":"rotate(180 200 160)"},{"type":"ellipse","cx":200,"cy":105,"rx":30,"ry":52,"transform":"rotate(225 200 160)"},{"type":"ellipse","cx":200,"cy":105,"rx":30,"ry":52,"transform":"rotate(270 200 160)"},{"type":"ellipse","cx":200,"cy":105,"rx":30,"ry":52,"transform":"rotate(315 200 160)"},{"type":"circle","cx":200,"cy":160,"r":38},{"type":"polygon","points":"130,310 270,310 255,390 145,390"},{"type":"rect","x":122,"y":300,"width":156,"height":22}],"lines":[{"type":"circle","cx":188,"cy":150,"r":4},{"type":"circle","cx":212,"cy":150,"r":4},{"type":"path","d":"M185 172 q15 12 30 0"}]},{"name":"Butterfly","viewBox":"0 0 400 400","shapes":[{"type":"rect","x":0,"y":0,"width":400,"height":400},{"type":"ellipse","cx":135,"cy":140,"rx":85,"ry":70,"transform":"rotate(-25 135 140)"},{"type":"ellipse","cx":265,"cy":140,"rx":85,"ry":70,"transform":"rotate(25 265 140)"},{"type":"ellipse","cx":145,"cy":265,"rx":60,"ry":55,"transform":"rotate(20 145 265)"},{"type":"ellipse","cx":255,"cy":265,"rx":60,"ry":55,"transform":"rotate(-20 255 265)"},{"type":"circle","cx":120,"cy":130,"r":26},{"type":"circle","cx":280,"cy":130,"r":26},{"type":"circle","cx":150,"cy":268,"r":18},{"type":"circle","cx":250,"cy":268,"r":18},{"type":"circle","cx":90,"cy":175,"r":12},{"type":"circle","cx":310,"cy":175,"r":12},{"type":"ellipse","cx":200,"cy":205,"rx":14,"ry":95},{"type":"circle","cx":200,"cy":100,"r":22}],"lines":[{"type":"path","d":"M192 82 q-20 -40 -45 -50"},{"type":"path","d":"M208 82 q20 -40 45 -50"},{"type":"circle","cx":147,"cy":32,"r":6},{"type":"circle","cx":253,"cy":32,"r":6},{"type":"circle","cx":193,"cy":98,"r":3},{"type":"circle","cx":207,"cy":98,"r":3}]},{"name":"Space Rocket","viewBox":"0 0 400 400","shapes":[{"type":"rect","x":0,"y":0,"width":400,"height":400},{"type":"polygon","points":"60.0,48.0 65.3,62.7 80.9,63.2 68.6,72.8 72.9,87.8 60.0,79.0 47.1,87.8 51.4,72.8 39.1,63.2 54.7,62.7"},{"type":"polygon","points":"330.0,92.0 334.1,104.3 347.1,104.4 336.7,112.2 340.6,124.6 330.0,117.0 319.4,124.6 323.3,112.2 312.9,104.4 325.9,104.3"},{"type":"polygon","points":"80.0,284.0 83.5,295.1 95.2,295.1 85.7,301.9 89.4,312.9 80.0,306.0 70.6,312.9 74.3,301.9 64.8,295.1 76.5,295.1"},{"type":"polygon","points":"340.0,296.0 345.9,311.9 362.8,312.6 349.5,323.1 354.1,339.4 340.0,330.0 325.9,339.4 330.5,323.1 317.2,312.6 334.1,311.9"},{"type":"circle","cx":320,"cy":40,"r":14},{"type":"polygon","points":"200,370 170,320 230,320"},{"type":"polygon","points":"200,345 185,320 215,320"},{"type":"polygon","points":"150,250 120,320 160,300"},{"type":"polygon","points":"250,250 280,320 240,300"},{"type":"path","d":"M200 40 C250 90 255 200 245 310 H155 C145 200 150 90 200 40 Z"},{"type":"path","d":"M200 40 C222 62 233 88 238 110 H162 C167 88 178 62 200 40 Z"},{"type":"circle","cx":200,"cy":170,"r":30},{"type":"circle","cx":200,"cy":170,"r":18},{"type":"rect","x":185,"y":280,"width":30,"height":30}],"lines":[]}]};
+const PALETTES = {
+  Rainbow:["#e53935","#fb8c00","#fdd835","#43a047","#1e88e5","#8e24aa","#f06292","#8d6e63","#ffffff","#9e9e9e","#424242","#000000"],
+  Pastel:["#ffb3ba","#ffdfba","#ffffba","#baffc9","#bae1ff","#d7baff","#ffc6e5","#c9f2e8","#fde2c8","#e8e0ff","#f6f1d3","#dfe7ee"],
+  Ocean:["#03045e","#023e8a","#0077b6","#0096c7","#00b4d8","#48cae4","#90e0ef","#caf0f8","#2ec4b6","#ff9f1c","#ffbf69","#f4f1de"],
+  Forest:["#1b4332","#2d6a4f","#40916c","#52b788","#95d5b2","#d8f3dc","#7f5539","#9c6644","#b08968","#ddb892","#fefae0","#e9c46a"],
+  Candy:["#ff006e","#fb5607","#ffbe0b","#8338ec","#3a86ff","#ff70a6","#ff9770","#ffd670","#e9ff70","#70d6ff","#c77dff","#ffffff"],
+  Sunset:["#3d0c4a","#6a1b4d","#b5179e","#f72585","#ff4d6d","#ff758f","#ff8c42","#ffa62b","#ffd166","#fff1a8","#5e60ce","#1d2d50"],
+  People:["#ffe0bd","#ffcd94","#eac086","#d1a17a","#c68642","#a0703d","#8d5524","#5c3a1e","#3b2219","#f2a7a7","#2e1b0f","#ffd54f"],
+  Neon:["#39ff14","#ff073a","#fe019a","#04d9ff","#fff01f","#bc13fe","#ff6700","#00ffcc","#ccff00","#ff00ff","#00f5ff","#111111"]
+};
+const ALLOWED = ["d","cx","cy","r","rx","ry","x","y","width","height","points","transform","x1","y1","x2","y2"];
+const TYPES = ["path","circle","ellipse","rect","polygon","polyline","line"];
+const NS = "http://www.w3.org/2000/svg";
+const $ = id => document.getElementById(id);
+const board = $("board");
+
+let book = [], cur = 0, tool = "fill", size = 12, pal = "Rainbow", color = PALETTES.Rainbow[0];
+const states = [];   // per picture: {fills:[], strokes:[], undo:[], redo:[]}
+
+const toast = m => { const t=$("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(toast.h); toast.h=setTimeout(()=>t.classList.remove("show"),2600); };
+const safeColor = c => typeof c==="string" && /^(#[0-9a-f]{3,8}|[a-z]{3,20}|rgba?\([\d\s.,%]+\))$/i.test(c.trim()) ? c.trim() : "#ffffff";
+
+function cleanShape(s){
+  if(!s || !TYPES.includes(s.type)) return null;
+  const o={type:s.type};
+  for(const k of ALLOWED) if(s[k]!==undefined) o[k]=String(s[k]);
+  return o;
+}
+function fromSvgString(str){
+  const doc=new DOMParser().parseFromString(String(str),"image/svg+xml");
+  const root=doc.querySelector("svg"); if(!root) return null;
+  const shapes=[], lines=[];
+  for(const el of root.querySelectorAll(TYPES.join(","))){
+    const o={type:el.tagName.toLowerCase()};
+    for(const k of ALLOWED){ const v=el.getAttribute(k); if(v!==null) o[k]=v; }
+    const f=(el.getAttribute("fill")||"").toLowerCase();
+    (o.type==="line"||o.type==="polyline"||f==="none" ? lines : shapes).push(o);
+  }
+  const vb=root.getAttribute("viewBox") || `0 0 ${parseFloat(root.getAttribute("width"))||400} ${parseFloat(root.getAttribute("height"))||400}`;
+  return {viewBox:vb,shapes,lines};
+}
+function normalize(data){
+  const list = Array.isArray(data) ? data : data && Array.isArray(data.pictures) ? data.pictures : null;
+  if(!list || !list.length) throw new Error("No pictures found. The file needs a \"pictures\" list.");
+  const out=list.map((p,i)=>{
+    let base = p.svg ? fromSvgString(p.svg) : {viewBox:p.viewBox||"0 0 400 400",shapes:p.shapes||[],lines:p.lines||[]};
+    if(!base) return null;
+    const shapes=base.shapes.map(cleanShape).filter(Boolean);
+    if(!shapes.length) return null;
+    return {name:String(p.name||`Picture ${i+1}`).slice(0,40),
+      viewBox:/^[\d.\s,-]+$/.test(base.viewBox)?base.viewBox:"0 0 400 400",
+      shapes, lines:base.lines.map(cleanShape).filter(Boolean),
+      start:(p.shapes||[]).map(s=>s&&s.fill?safeColor(s.fill):"#ffffff")};
+  }).filter(Boolean);
+  if(!out.length) throw new Error("The pictures had no shapes I could color.");
+  return out;
+}
+
+function mk(tag,attrs){ const e=document.createElementNS(NS,tag); for(const k in attrs) if(k!=="type") e.setAttribute(k,attrs[k]); return e; }
+function strokeEl(s){ const e=mk("path",{d:s.d,class:"ink",stroke:s.c,"stroke-width":s.w}); return e; }
+const vbW = p => parseFloat(p.viewBox.split(/[\s,]+/)[2])||400;
+
+function draw(){
+  const p=book[cur], st=states[cur];
+  board.setAttribute("viewBox",p.viewBox);
+  board.textContent="";
+  const gF=mk("g",{}), gS=mk("g",{id:"inks"}), gO=mk("g",{}), gL=mk("g",{});
+  p.shapes.forEach((s,i)=>{
+    const e=mk(s.type,s); e.setAttribute("fill",st.fills[i]); e.dataset.i=i; e.setAttribute("stroke","none"); gF.append(e);
+    const o=mk(s.type,s); o.setAttribute("class","out"); gO.append(o);
+  });
+  st.strokes.forEach(s=>gS.append(strokeEl(s)));
+  p.lines.forEach(s=>{ const o=mk(s.type,s); o.setAttribute("class","out"); gL.append(o); });
+  gS.style.pointerEvents = tool==="erase" ? "stroke" : "none";
+  board.append(gF,gS,gO,gL);
+  $("picName").textContent=p.name;
+  board.setAttribute("aria-label","Coloring page: "+p.name);
+  renderStrip();
+}
+function thumbSvg(i){
+  const p=book[i], st=states[i];
+  const body=p.shapes.map((s,k)=>{ const e=mk(s.type,s); e.setAttribute("fill",st.fills[k]); e.setAttribute("stroke","#222"); e.setAttribute("stroke-width",vbW(p)/100); return e.outerHTML; }).join("")
+    + st.strokes.map(s=>strokeEl(s).outerHTML.replace('class="ink"','fill="none" stroke-linecap="round"')).join("")
+    + p.lines.map(s=>{ const e=mk(s.type,s); e.setAttribute("fill","none"); e.setAttribute("stroke","#222"); e.setAttribute("stroke-width",vbW(p)/100); return e.outerHTML; }).join("");
+  return `<svg viewBox="${p.viewBox}" xmlns="${NS}">${body}</svg>`;
+}
+function renderStrip(){
+  const strip=$("strip");
+  strip.innerHTML=book.map((p,i)=>`<button class="thumb${i===cur?" on":""}" data-i="${i}" aria-label="Open ${p.name.replace(/[&<>"']/g,"")}">${thumbSvg(i)}<span></span></button>`).join("");
+  strip.querySelectorAll(".thumb span").forEach((s,i)=>s.textContent=book[i].name);
+  strip.querySelector(".on")?.scrollIntoView({block:"nearest",inline:"nearest"});
+}
+
+function load(data,quiet){
+  book=normalize(data);
+  states.length=0;
+  book.forEach(p=>states.push({fills:p.shapes.map((_,i)=>p.start[i]||"#ffffff"),strokes:[],undo:[],redo:[]}));
+  cur=0;
+  const t=data && !Array.isArray(data) && data.title ? String(data.title).slice(0,50) : "My Coloring Book";
+  $("bookTitle").firstChild.textContent=t;
+  draw();
+  if(!quiet) toast(`Loaded ${book.length} picture${book.length>1?"s":""}!`);
+}
+
+/* history */
+const snap = st => JSON.stringify({f:st.fills,s:st.strokes});
+function remember(){ const st=states[cur]; st.undo.push(snap(st)); if(st.undo.length>60) st.undo.shift(); st.redo=[]; }
+function restore(json){ const o=JSON.parse(json), st=states[cur]; st.fills=o.f; st.strokes=o.s; draw(); }
+
+/* sound */
+let ac;
+function pop(){ try{ ac=ac||new (window.AudioContext||window.webkitAudioContext)(); const o=ac.createOscillator(), g=ac.createGain(); o.frequency.setValueAtTime(520+Math.random()*300,ac.currentTime); o.frequency.exponentialRampToValueAtTime(180,ac.currentTime+.15); g.gain.setValueAtTime(.12,ac.currentTime); g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.18); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime+.2);}catch(e){} }
+
+/* painting */
+function pt(e){ const m=board.getScreenCTM().inverse(); const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(m); return [Math.round(p.x*10)/10,Math.round(p.y*10)/10]; }
+let live=null, erasing=false;
+function eraseAt(e){
+  const el=document.elementFromPoint(e.clientX,e.clientY);
+  if(el && el.classList.contains("ink")){ const idx=[...$("inks").children].indexOf(el); if(idx>-1){ states[cur].strokes.splice(idx,1); el.remove(); } }
+}
+board.addEventListener("pointerdown",e=>{
+  const st=states[cur];
+  if(tool==="fill"||tool==="erase"){
+    const el=e.target;
+    if(tool==="erase"){ remember(); erasing=true; board.setPointerCapture?.(e.pointerId); eraseAt(e);
+      if(!(el.classList&&el.classList.contains("ink")) && el.dataset && el.dataset.i!==undefined){ st.fills[+el.dataset.i]="#ffffff"; el.setAttribute("fill","#ffffff"); }
+      return; }
+    if(el.dataset && el.dataset.i!==undefined){
+      const i=+el.dataset.i; if(st.fills[i]===color) return;
+      remember(); st.fills[i]=color; el.setAttribute("fill",color); pop(); renderStrip();
+    }
+    return;
+  }
+  board.setPointerCapture(e.pointerId);
+  remember();
+  const [x,y]=pt(e);
+  live={c:color,w:size*vbW(book[cur])/400,pts:[[x,y]],el:null};
+  live.el=strokeEl({d:`M${x} ${y} l0.1 0`,c:live.c,w:live.w});
+  $("inks").append(live.el);
+});
+board.addEventListener("pointermove",e=>{
+  if(erasing){ eraseAt(e); return; }
+  if(!live) return;
+  const [x,y]=pt(e), l=live.pts[live.pts.length-1];
+  if(Math.hypot(x-l[0],y-l[1])<1.5) return;
+  live.pts.push([x,y]);
+  live.el.setAttribute("d","M"+live.pts.map(p=>p.join(" ")).join(" L"));
+});
+const end=()=>{
+  if(erasing){ erasing=false; renderStrip(); return; }
+  if(!live) return;
+  states[cur].strokes.push({c:live.c,w:Math.round(live.w*10)/10,d:live.el.getAttribute("d")});
+  live=null; renderStrip();
+};
+board.addEventListener("pointerup",end); board.addEventListener("pointercancel",end);
+
+/* controls */
+function setColor(c){ color=c; $("dot").style.background=c; document.querySelectorAll(".sw").forEach(s=>s.classList.toggle("on",s.dataset.c===c)); if(tool==="erase") setTool("fill"); }
+function renderPalette(){
+  $("tabs").innerHTML=Object.keys(PALETTES).map(n=>`<button class="tab${n===pal?" on":""}" data-p="${n}">${n}</button>`).join("");
+  $("swatches").innerHTML=PALETTES[pal].map(c=>`<button class="sw${c===color?" on":""}" data-c="${c}" style="background:${c}" aria-label="Color ${c}"></button>`).join("");
+}
+function setTool(t){ tool=t; document.querySelectorAll(".tool").forEach(b=>b.classList.toggle("on",b.dataset.t===t)); const g=$("inks"); if(g) g.style.pointerEvents=t==="erase"?"stroke":"none"; board.style.cursor=t==="fill"?"pointer":"crosshair"; }
+$("tabs").addEventListener("click",e=>{ const b=e.target.closest(".tab"); if(!b) return; pal=b.dataset.p; renderPalette(); });
+$("swatches").addEventListener("click",e=>{ const b=e.target.closest(".sw"); if(b) setColor(b.dataset.c); });
+$("custom").addEventListener("input",e=>setColor(e.target.value));
+$("tools").addEventListener("click",e=>{ const b=e.target.closest(".tool"); if(b) setTool(b.dataset.t); });
+$("sizes").addEventListener("click",e=>{ const b=e.target.closest(".size"); if(!b) return; size=+b.dataset.s; document.querySelectorAll(".size").forEach(s=>s.classList.toggle("on",s===b)); if(tool==="fill"||tool==="erase") setTool("brush"); });
+$("strip").addEventListener("click",e=>{ const b=e.target.closest(".thumb"); if(b){ cur=+b.dataset.i; draw(); } });
+$("prev").addEventListener("click",()=>{ cur=(cur-1+book.length)%book.length; draw(); });
+$("next").addEventListener("click",()=>{ cur=(cur+1)%book.length; draw(); });
+$("undo").addEventListener("click",()=>{ const st=states[cur]; if(!st.undo.length) return toast("Nothing to undo"); st.redo.push(snap(st)); restore(st.undo.pop()); });
+$("redo").addEventListener("click",()=>{ const st=states[cur]; if(!st.redo.length) return toast("Nothing to redo"); st.undo.push(snap(st)); restore(st.redo.pop()); });
+$("clear").addEventListener("click",()=>{ const st=states[cur]; remember(); st.fills=book[cur].shapes.map((_,i)=>book[cur].start[i]||"#ffffff"); st.strokes=[]; draw(); toast("Fresh page! (Undo brings it back)"); });
+document.addEventListener("keydown",e=>{ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){ e.preventDefault(); $(e.shiftKey?"redo":"undo").click(); } else if(e.key==="ArrowRight"&&e.target===document.body) $("next").click(); else if(e.key==="ArrowLeft"&&e.target===document.body) $("prev").click(); });
+
+/* file loading */
+function readFile(f){
+  if(!f) return;
+  const r=new FileReader();
+  r.onload=()=>{ try{ load(JSON.parse(r.result)); }catch(err){ toast("Oops: "+(err.message||"that file isn't valid JSON")); } };
+  r.readAsText(f);
+}
+$("file").addEventListener("change",e=>{ readFile(e.target.files[0]); e.target.value=""; });
+document.addEventListener("dragover",e=>e.preventDefault());
+document.addEventListener("drop",e=>{ e.preventDefault(); readFile(e.dataTransfer.files[0]); });
+
+/* save */
+$("save").addEventListener("click",()=>{
+  const p=book[cur], W=1200, vb=p.viewBox.split(/[\s,]+/).map(Number), H=Math.round(W*vb[3]/vb[2]);
+  const clone=board.cloneNode(true); clone.setAttribute("width",W); clone.setAttribute("height",H);
+  clone.querySelectorAll(".out").forEach(o=>{ o.setAttribute("fill","none"); o.setAttribute("stroke","#222"); o.setAttribute("stroke-width","3"); o.setAttribute("stroke-linejoin","round"); o.setAttribute("stroke-linecap","round"); });
+  clone.querySelectorAll(".ink").forEach(o=>{ o.setAttribute("fill","none"); o.setAttribute("stroke-linecap","round"); o.setAttribute("stroke-linejoin","round"); });
+  const img=new Image();
+  img.onload=()=>{ const c=document.createElement("canvas"); c.width=W; c.height=H; const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,W,H); x.drawImage(img,0,0,W,H);
+    const url=c.toDataURL("image/png"); $("shot").src=url; $("dl").href=url; $("dl").download=p.name.replace(/[^\w -]/g,"")+".png"; $("modal").classList.add("open"); $("close").focus(); };
+  img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(new XMLSerializer().serializeToString(clone));
+});
+$("close").addEventListener("click",()=>$("modal").classList.remove("open"));
+$("modal").addEventListener("click",e=>{ if(e.target.id==="modal") $("modal").classList.remove("open"); });
+
+renderPalette(); setColor(color); setTool("fill");
+try{ load(SAMPLE,true); }catch(e){ toast(e.message); }
+}
+</script>
+</body>
+</html>
